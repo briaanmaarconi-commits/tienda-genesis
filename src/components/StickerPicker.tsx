@@ -1,9 +1,9 @@
+import CartAdded from "@/components/CartAdded";
 import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { Button } from "@/components/ui/button";
 import { Minus, Plus, ShoppingCart, X } from "lucide-react";
 import { formatPrice } from "@/lib/helpers";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { getImageUrl } from "@/lib/imageUrl";
@@ -29,6 +29,7 @@ export default function StickerPicker({ product, folders }: Props) {
     .map((f) => ({ ...f, stickers: f.stickers.filter((s) => s.active).sort((a, b) => a.sort_order - b.sort_order) }))
     .sort((a, b) => a.sort_order - b.sort_order);
 
+  const [cartAdded, setCartAdded] = useState(false);
   const [activeFolder, setActiveFolder] = useState(visibleFolders[0]?.id ?? "");
   const [qtys, setQtys] = useState<Record<string, number>>({});
   const [preview, setPreview] = useState<Sticker | null>(null);
@@ -59,7 +60,7 @@ export default function StickerPicker({ product, folders }: Props) {
       );
       added += q;
     }
-    toast.success(`${added} sticker${added === 1 ? "" : "s"} agregado${added === 1 ? "" : "s"} al carrito`);
+    if (added > 0) setCartAdded(true);
     setQtys({});
   };
 
@@ -145,6 +146,7 @@ export default function StickerPicker({ product, folders }: Props) {
             <ShoppingCart /> Agregar al carrito
           </Button>
         </div>
+        {cartAdded && <CartAdded onContinue={() => setCartAdded(false)} />}
       </div>
 
       <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>

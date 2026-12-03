@@ -1,3 +1,4 @@
+import CartAdded from "@/components/CartAdded";
 import { useEffect, useMemo, useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,7 @@ export default function CustomStickerConfigurator({ product }: Props) {
   const { data: quantities = [], isLoading: lq } = useStickerQuantities();
   const { add } = useCart();
 
+  const [cartAdded, setCartAdded] = useState(false);
   const [materialId, setMaterialId] = useState("");
   const [finishId, setFinishId] = useState("");
   const [shapeId, setShapeId] = useState("");
@@ -137,7 +139,7 @@ export default function CustomStickerConfigurator({ product }: Props) {
         image_url: imageUrl,
         customStickerConfig: config,
       });
-      toast.success("Calco personalizado agregado al carrito");
+      setCartAdded(true);
       setFile(null);
     } catch (err: any) {
       toast.error(err.message ?? "Error al subir el archivo");
@@ -264,6 +266,7 @@ export default function CustomStickerConfigurator({ product }: Props) {
             {uploading ? "Subiendo..." : "Agregar al carrito"}
           </Button>
         </div>
+        {cartAdded && <CartAdded onContinue={() => setCartAdded(false)} />}
       </div>
     </div>
   );
