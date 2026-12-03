@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useCart, computeLineTotal, getAddonsTotal } from "@/contexts/CartContext";
 import { formatPrice } from "@/lib/helpers";
@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Minus, Plus, Trash2, CheckCircle2, Tag, X } from "lucide-react";
+import { Minus, Plus, Trash2, CheckCircle2, X } from "lucide-react";
 import { usePaymentMethods, useShippingMethods } from "@/hooks/useSales";
 import { validateCoupon } from "@/hooks/useCoupons";
 import { api } from "@/lib/api";
@@ -18,6 +18,7 @@ import SmartImage from "@/components/SmartImage";
 import ShippingSelector from "@/components/checkout/ShippingSelector";
 import type { ShippingQuote } from "@/hooks/useShippingQuotes";
 import { SHARED_CART_TOKEN_KEY } from "@/lib/sharedCart";
+import { trackShoppingStep } from "@/lib/metaPixel";
 
 const customerSchema = z.object({
   name: z.string().trim().min(2, "Nombre requerido").max(100),
@@ -27,6 +28,8 @@ const customerSchema = z.object({
   notes: z.string().trim().max(500).optional().or(z.literal("")),
 });
 
+const stages = ["Carrito", "Datos y entrega", "Pago"];
+
 const CartPage = () => {
   const { items, setQty, remove, total, clear } = useCart();
   const { data: pays = [] } = usePaymentMethods(true);
@@ -34,6 +37,15 @@ const CartPage = () => {
   const { data: settings } = useSiteSettings();
   const nav = useNavigate();
 
+  const [step, setStep] = useState(0);
+  const [issues, setIssues] = useState<Record<string, string>>({});
+  const go = (next: number) => {
+    setStep(next);
+    requestAnimationFrame(() => {
+      document.getElementById("checkout-title")?.focus();
+      window.scrollTo(0, 0);
+    });
+  };
   const [form, setForm] = useState({ name: "", phone: "", email: "", address: "", notes: "" });
   const [paymentId, setPaymentId] = useState("");
   const [postalCode, setPostalCode] = useState("");
@@ -60,6 +72,14 @@ const CartPage = () => {
   const shippingCost = selectedQuote?.cost ?? 0;
   const grandTotal = subtotalAfterDiscount + surcharge + shippingCost;
 
+  const reportedCart = useRef(false);
+  useEffect(() => {
+    if (items.length && !reportedCart.current) {
+      reportedCart.current = true;
+      trackShoppingStep("ViewCart", total);
+    }
+  }, [items.length, total]);
+
   const applyCoupon = async () => {
     setApplyingCoupon(true);
     const res = await validateCoupon(couponInput, total);
@@ -70,17 +90,40 @@ const CartPage = () => {
   };
   const removeCoupon = () => { setCoupon(null); setCouponInput(""); };
 
-  const submit = async () => {
+  const validateDelivery = () => {
     const parsed = customerSchema.safeParse(form);
-    if (!parsed.success) return toast.error(parsed.error.errors[0].message);
-    if (!paymentId) return toast.error("Elegí un método de pago");
-    if (!selectedQuote) return toast.error("Elegí un método de envío");
-    if (!postalCode) return toast.error("Ingresá tu código postal");
-    if (selectedQuote.needs_branch && !branchName) return toast.error("Elegí una sucursal");
-    if (isHomeDelivery && !locality.trim()) return toast.error("Ingresá la localidad");
-    if (isHomeDelivery && !form.address.trim()) return toast.error("Ingresá la dirección de entrega");
+    const errors: Record<string, string> = {};
+    if (!parsed.success) for (const issue of parsed.error.issues) errors[String(issue.path[0])] = issue.message;
+    if (postalCode.length < 4) errors.shipping = "Ingresá tu código postal";
+    else if (!selectedQuote) errors.shipping = "Elegí un método de envío";
+    else if (selectedQuote.needs_branch && !branchName) errors.shipping = "Elegí una sucursal";
+    if (isHomeDelivery && !locality.trim()) errors.locality = "Ingresá la localidad";
+    if (isHomeDelivery && !form.address.trim()) errors.address = "Ingresá la dirección de entrega";
+    setIssues(errors);
+    const first = Object.keys(errors)[0];
+    if (first) requestAnimationFrame(() => document.getElementById(first)?.scrollIntoView({ block: "center" }));
+    return !first;
+  };
+
+  const error = (field: string) => issues[field] && <p role="alert" className="mt-1 text-sm text-destructive">{issues[field]}</p>;
+
+  const advance = () => {
+    if (step === 0) {
+      setSelectedQuote(null);
+      trackShoppingStep("InitiateCheckout", subtotalAfterDiscount);
+      go(1);
+    } else if (validateDelivery()) {
+      trackShoppingStep("AddShippingInfo", grandTotal);
+      go(2);
+    }
+  };
+
+  const submit = async () => {
+    if (!validateDelivery() || !selectedQuote) { go(1); return; }
+    if (!pay) { setIssues({ payment: "Elegí un método de pago" }); return; }
 
     setSubmitting(true);
+    trackShoppingStep("AddPaymentInfo", grandTotal);
     try {
       const orderItems = items.map((it) => {
         const lineSubtotal = computeLineTotal(it.product, it.qty);
@@ -151,6 +194,15 @@ const CartPage = () => {
     } finally { setSubmitting(false); }
   };
 
+  const action = step === 0 ? "Continuar con la compra" : step === 1 ? "Continuar al pago"
+    : pay?.provider === "mercadopago" ? "Pagar con Mercado Pago"
+    : pay && /transfer/i.test(pay.name) ? "Confirmar y ver datos de transferencia" : "Confirmar pedido";
+  const nextButton = (
+    <Button className="min-h-11 w-full whitespace-normal rounded-full" onClick={step === 2 ? submit : advance} disabled={submitting}>
+      {submitting ? "Procesando…" : action}
+    </Button>
+  );
+
   if (done) {
     const isTransfer = pay?.provider === "manual" && /transfer/i.test(pay?.name ?? "");
     const wa = (settings?.whatsapp ?? "").replace(/\D/g, "");
@@ -210,14 +262,21 @@ const CartPage = () => {
   }
 
   return (
-    <div className="container py-10">
-      <h1 className="mb-8 text-3xl">Tu carrito</h1>
-      <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
-        <div className="space-y-3">
+    <div className="container px-4 pb-32 pt-8 lg:px-8 lg:pb-12">
+      <ol aria-label="Pasos de compra" className="mb-5 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {stages.map((label, index) => (
+          <li key={label} aria-current={step === index ? "step" : undefined}
+            className={step === index ? "font-bold" : "text-muted-foreground"}>{index + 1}. {label}</li>
+        ))}
+      </ol>
+      <h1 id="checkout-title" tabIndex={-1} className="mb-6 text-3xl">{step === 0 ? "Tu carrito" : stages[step]}</h1>
+      {step > 0 && <Button className="mb-4" variant="outline" disabled={submitting} onClick={() => go(step - 1)}>Volver a {stages[step - 1].toLowerCase()}</Button>}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-3" hidden={step !== 0}>
           {items.map(({ key, product, qty }) => (
             <div key={key} className="rounded-2xl border bg-card p-4">
-              <div className="flex items-center gap-4">
-                <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-xl">
+              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 sm:flex">
+                <div className="h-14 w-14 flex-shrink-0 sm:h-20 sm:w-20 overflow-hidden rounded-xl">
                   <SmartImage
                     url={product.image_url}
                     alt={product.name}
@@ -227,7 +286,7 @@ const CartPage = () => {
                     fit={product.image_fit}
                   />
                 </div>
-                <div className="flex-1">
+                <div className="min-w-0 flex-1 break-words">
                   <Link to={`/producto/${product.slug}`} className="font-semibold hover:text-primary">{product.name}</Link>
                   <p className="text-xs text-muted-foreground">{product.label || (product.units ? `Pack de ${product.units} u` : "")}</p>
                   {(() => {
@@ -241,12 +300,12 @@ const CartPage = () => {
                     );
                   })()}
                 </div>
-                <div className="flex items-center rounded-full border">
+                <div className="col-start-2 row-start-2 flex w-fit items-center rounded-full border">
                   <Button variant="ghost" size="icon" onClick={() => setQty(key, qty - 1)} disabled={!!product.photos?.length}><Minus /></Button>
                   <span className="w-8 text-center text-sm font-bold">{qty}</span>
                   <Button variant="ghost" size="icon" onClick={() => setQty(key, qty + 1)} disabled={!!product.photos?.length}><Plus /></Button>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => remove(key)} aria-label="Eliminar"><Trash2 /></Button>
+                <Button variant="ghost" size="icon" onClick={() => remove(key)} className="col-start-3 row-start-2" aria-label="Eliminar"><Trash2 /></Button>
               </div>
               {product.addons && product.addons.length > 0 && (
                 <div className="mt-3 border-t pt-3 text-xs">
@@ -287,20 +346,38 @@ const CartPage = () => {
               )}
             </div>
           ))}
-          <Button variant="outline" onClick={clear}>Vaciar carrito</Button>
+          <Button asChild variant="outline"><Link to="/#productos">Seguir comprando</Link></Button>
+          <Button variant="ghost" className="ml-1" onClick={clear}>Vaciar carrito</Button>
+          <div className="rounded-2xl border bg-card p-4 sm:p-6">
+            <details>
+              <summary className="cursor-pointer font-medium">Código de descuento</summary>
+              {coupon ? (
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span>{coupon.code}</span>
+                  <Button variant="ghost" size="icon" aria-label="Quitar descuento" onClick={removeCoupon}><X /></Button>
+                </div>
+              ) : (
+                <div className="mt-2 flex gap-2">
+                  <Input className="min-w-0" aria-label="Código de descuento" value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} />
+                  <Button variant="outline" disabled={applyingCoupon} onClick={applyCoupon}>Aplicar</Button>
+                </div>
+              )}
+            </details>
+          </div>
+        </div>
 
-          <div className="mt-6 rounded-2xl border bg-card p-6">
+        <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1" hidden={step !== 1}>
+          <div className="rounded-2xl border bg-card p-4 sm:p-6">
             <h2 className="mb-4 text-xl font-bold">Tus datos</h2>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div><Label>Nombre y apellido *</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-              <div><Label>Teléfono *</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
-              <div><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-              <div><Label>Dirección</Label><Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
-              <div className="sm:col-span-2"><Label>Notas</Label><Textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
+              <div><Label htmlFor="name">Nombre y apellido *</Label><Input autoComplete="name" id="name" aria-invalid={!!issues.name} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />{error("name")}</div>
+              <div><Label htmlFor="phone">Teléfono *</Label><Input type="tel" autoComplete="tel" id="phone" aria-invalid={!!issues.phone} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />{error("phone")}</div>
+              <div><Label htmlFor="email">Email</Label><Input type="email" autoComplete="email" id="email" aria-invalid={!!issues.email} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />{error("email")}</div>
+              <div className="sm:col-span-2"><Label htmlFor="notes">Notas</Label><Textarea rows={2} id="notes" aria-invalid={!!issues.notes} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />{error("notes")}</div>
             </div>
           </div>
 
-          <div className="mt-6 rounded-2xl border bg-card p-6">
+          <div id="shipping" className="rounded-2xl border bg-card p-4 sm:p-6">
             <h2 className="mb-4 text-xl font-bold">Envío</h2>
             <ShippingSelector
               methods={ships}
@@ -308,14 +385,15 @@ const CartPage = () => {
               cartTotal={subtotalAfterDiscount}
               postalCode={postalCode}
               province={province}
-              onPostalCodeChange={setPostalCode}
-              onProvinceChange={setProvince}
+              onPostalCodeChange={(value) => { setPostalCode(value); setSelectedQuote(null); }}
+              onProvinceChange={(value) => { setProvince(value); setSelectedQuote(null); }}
               selectedMethodId={selectedQuote?.method_id ?? ""}
               onSelect={(q) => { setSelectedQuote(q); setBranchId(""); setBranchName(""); }}
               selectedBranchId={branchId}
               selectedBranchName={branchName}
               onBranchChange={(id, name) => { setBranchId(id); setBranchName(name); }}
             />
+            {error("shipping")}
             {isHomeDelivery && (
               <div className="mt-4 grid gap-3 sm:grid-cols-2 border-t pt-4">
                 <div className="sm:col-span-2">
@@ -323,44 +401,30 @@ const CartPage = () => {
                   <p className="text-xs text-muted-foreground">Completá los datos para que podamos enviarte el pedido.</p>
                 </div>
                 <div>
-                  <Label>Localidad *</Label>
-                  <Input value={locality} onChange={(e) => setLocality(e.target.value)} placeholder="Ej: Olavarría" />
+                  <Label htmlFor="locality">Localidad *</Label>
+                  <Input id="locality" aria-invalid={!!issues.locality} value={locality} onChange={(e) => setLocality(e.target.value)} placeholder="Ej: Olavarría" />{error("locality")}
                 </div>
                 <div>
-                  <Label>Dirección (calle, altura, piso y dpto) *</Label>
-                  <Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Ej: Av. Belgrano 1234, 2°B" />
+                  <Label htmlFor="address">Dirección (calle, altura, piso y dpto) *</Label>
+                  <Input id="address" autoComplete="street-address" aria-invalid={!!issues.address} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Ej: Av. Belgrano 1234, 2°B" />{error("address")}
                 </div>
               </div>
             )}
           </div>
         </div>
 
-        <aside className="h-fit space-y-4">
+        <aside className={step === 2 ? "min-w-0 w-full max-w-xl lg:col-span-2" : "hidden min-w-0 lg:col-start-2 lg:row-start-1 lg:block"}>
           <div className="rounded-2xl border bg-card p-6">
-            <h2 className="text-xl font-bold">Resumen</h2>
-            <div className="mt-4 space-y-3">
+            <h2 className="text-xl font-bold">Resumen del pedido</h2>
+            <div className="mt-4 space-y-3" hidden={step !== 2}>
               <div>
                 <Label>Método de pago *</Label>
                 <Select value={paymentId} onValueChange={setPaymentId}>
-                  <SelectTrigger><SelectValue placeholder="Elegí..." /></SelectTrigger>
+                  <SelectTrigger aria-label="Método de pago"><SelectValue placeholder="Elegí cómo pagar" /></SelectTrigger>
                   <SelectContent>{pays.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.name}{Number(p.surcharge_pct) > 0 ? ` (+${p.surcharge_pct}%)` : ""}</SelectItem>)}</SelectContent>
                 </Select>
+                {error("payment")}
               </div>
-            </div>
-
-            <div className="mt-4 border-t pt-4">
-              <Label className="flex items-center gap-1 text-sm"><Tag size={14} /> Código de descuento</Label>
-              {coupon ? (
-                <div className="mt-2 flex items-center justify-between rounded-lg border border-green-500/30 bg-green-500/10 px-3 py-2 text-sm">
-                  <span className="font-mono font-bold text-green-700 dark:text-green-400">{coupon.code}</span>
-                  <button onClick={removeCoupon} className="text-muted-foreground hover:text-foreground"><X size={16} /></button>
-                </div>
-              ) : (
-                <div className="mt-2 flex gap-2">
-                  <Input value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder="CÓDIGO" />
-                  <Button onClick={applyCoupon} disabled={applyingCoupon} variant="outline">Aplicar</Button>
-                </div>
-              )}
             </div>
 
             <div className="mt-4 space-y-1 text-sm">
@@ -368,16 +432,21 @@ const CartPage = () => {
               {discount > 0 && <div className="flex justify-between text-green-600 dark:text-green-400"><span>Descuento ({coupon?.code})</span><span>-{formatPrice(discount)}</span></div>}
               <div className="flex justify-between">
                 <span>Envío {selectedQuote ? `(${selectedQuote.method_name})` : ""}</span>
-                <span>{selectedQuote?.free ? "GRATIS" : formatPrice(shippingCost)}</span>
+                <span>{!selectedQuote ? "A calcular" : selectedQuote.free ? "GRATIS" : formatPrice(shippingCost)}</span>
               </div>
-              <div className="flex justify-between"><span>Recargo</span><span>{formatPrice(surcharge)}</span></div>
-              <div className="mt-2 flex justify-between border-t pt-2 text-lg font-bold"><span>Total</span><span className="text-primary">{formatPrice(grandTotal)}</span></div>
+              {surcharge > 0 && <div className="flex justify-between"><span>Recargo</span><span>{formatPrice(surcharge)}</span></div>}
+              <div className="mt-2 flex justify-between border-t pt-2 text-lg font-bold"><span>{selectedQuote ? "Total" : "Subtotal sin envío"}</span><span className="text-primary">{formatPrice(grandTotal)}</span></div>
             </div>
-            <Button size="lg" className="mt-6 w-full rounded-full" onClick={submit} disabled={submitting}>
-              {submitting ? "Enviando..." : "Confirmar pedido"}
-            </Button>
+            <div className="mt-5 hidden lg:block">{nextButton}</div>
           </div>
         </aside>
+      </div>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-card px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden">
+        <div className="mb-1 flex justify-between text-sm font-semibold">
+          <span>{selectedQuote ? "Total" : "Subtotal sin envío"}</span>
+          <span>{formatPrice(grandTotal)}</span>
+        </div>
+        {nextButton}
       </div>
     </div>
   );

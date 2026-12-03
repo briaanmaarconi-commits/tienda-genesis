@@ -1,3 +1,4 @@
+import CartAdded from "@/components/CartAdded";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useProduct, useSiteSettings } from "@/hooks/useShopData";
 import { Button } from "@/components/ui/button";
@@ -5,7 +6,6 @@ import { useCart, type CartAddon } from "@/contexts/CartContext";
 import { formatPrice } from "@/lib/helpers";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, ShoppingCart, MessageCircle } from "lucide-react";
-import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import PhotoUploader from "@/components/PhotoUploader";
 import { isOnSale, discountPercent } from "@/lib/offers";
@@ -26,6 +26,7 @@ const variantTitle = (v: any) => {
 
 const ProductPage = () => {
   const { slug } = useParams();
+  const [cartAdded, setCartAdded] = useState(false);
   const [searchParams] = useSearchParams();
   const requestedPack = searchParams.get("pack");
   const catalogEntry = searchParams.get("catalog") === "meta";
@@ -306,6 +307,7 @@ const ProductPage = () => {
               )}
 
 
+              {product.slug === "pulseras-holograficas" && <p className="text-sm text-muted-foreground">Con QR incluye el sistema de entradas. Sin QR, recibís las pulseras personalizadas sin validación digital.</p>}
               <ShippingEstimator product={product} totalUnits={totalUnits} cartTotal={subtotal} />
 
               <Button
@@ -353,13 +355,14 @@ const ProductPage = () => {
                       q,
                     );
                   });
-                  toast.success(`${totalItems} pack${totalItems > 1 ? "s" : ""} agregado${totalItems > 1 ? "s" : ""} al carrito`);
+                  setCartAdded(true);
                   setQtys(singleVariant ? { [variants[0].id]: 1 } : {});
                   setPhotos([]);
                 }}
               >
                 <ShoppingCart /> {!addonsOk ? "Elegí una opción" : totalItems === 0 ? "Elegí cantidad" : "Agregar al carrito"}
               </Button>
+              {cartAdded && <CartAdded onContinue={() => setCartAdded(false)} />}
               {waNum && (
                 <a href={waLink} onClick={() => trackWhatsAppContact("product", product)} target="_blank" rel="noopener noreferrer" className="mt-4 flex items-center justify-center gap-2 rounded-full border border-[hsl(142_70%_45%)] px-6 py-3 text-sm font-semibold text-[hsl(142_70%_45%)] transition hover:bg-[hsl(142_70%_45%)] hover:text-white">
                   {isDesignProduct ? <MessageCircle className="h-4 w-4" /> : <WhatsAppIcon className="h-4 w-4" />} {waLabel}
@@ -369,7 +372,7 @@ const ProductPage = () => {
             </>
           )}
 
-          <p className="mt-6 text-3xl font-bold text-primary">
+          <p className="mt-6 text-3xl font-bold text-primary" aria-live="polite">
             {formatPrice(subtotal)}
           </p>
           <p className="text-xs text-muted-foreground">

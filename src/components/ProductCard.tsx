@@ -20,6 +20,10 @@ const ProductCard = ({ product }: { product: P }) => {
   const onSale = productOnSale(product);
   const pct = onSale ? productDiscountPercent(product) : 0;
   const productSale = isOnSale(product as any);
+  const packPrices = (product.packs ?? []).map((pack) => Number(pack.price)).filter((price) => price > 0);
+  const basePrice = Number(product.price);
+  const price = packPrices.length ? Math.min(...packPrices) : basePrice;
+  const varies = new Set(packPrices).size > 1;
 
   return (
     <Link
@@ -45,10 +49,14 @@ const ProductCard = ({ product }: { product: P }) => {
       </div>
       <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
         <h3 className="text-sm sm:text-base font-semibold text-center group-hover:text-primary line-clamp-2">{product.name}</h3>
-        {productSale && (
+        {productSale && basePrice === price && !varies ? (
           <p className="mt-2 text-center text-sm">
             <span className="mr-1 text-muted-foreground line-through">{formatPrice(Number(product.compare_at_price))}</span>
             <span className="font-bold text-primary">{formatPrice(Number(product.price))}</span>
+          </p>
+        ) : (
+          <p className="mt-2 text-center text-sm font-semibold text-primary">
+            {price > 0 ? `${varies ? "Desde " : ""}${formatPrice(price)}` : "Consultar precio"}
           </p>
         )}
       </div>

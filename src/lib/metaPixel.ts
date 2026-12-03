@@ -50,14 +50,21 @@ function initializePixel(): string | undefined {
   return id;
 }
 
-function trackEvent(name: "PageView" | "ViewContent" | "Contact", params?: Record<string, unknown>): void {
+function trackEvent(name: "PageView" | "ViewContent" | "Contact" | "AddToCart" | "InitiateCheckout" | "AddPaymentInfo" | "AddShippingInfo" | "ViewCart", params?: Record<string, unknown>): void {
   // A blocked or failing analytics SDK must never prevent navigation or contact.
   try {
     const id = initializePixel();
-    if (id) window.fbq!("trackSingle", id, name, params ?? {});
+    if (id) {
+      const custom = name === "AddShippingInfo" || name === "ViewCart";
+      window.fbq!(custom ? "trackSingleCustom" : "trackSingle", id, name, params ?? {});
+    }
   } catch {
     // Tracking is best effort; the shop remains usable.
   }
+}
+
+export function trackShoppingStep(event: "AddToCart" | "InitiateCheckout" | "AddPaymentInfo" | "AddShippingInfo" | "ViewCart", value: number) {
+  trackEvent(event, { currency: "ARS", value });
 }
 
 export function trackPageView(): void {

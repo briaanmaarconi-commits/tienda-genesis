@@ -78,9 +78,9 @@ const Header = () => {
             <Search />
           </Button>
           <Button variant="default" size="sm" asChild className="relative">
-            <Link to="/carrito">
+            <Link to="/carrito" aria-label={`Carrito, ${count} productos`}>
               <ShoppingCart />
-              <span className="hidden sm:inline">{formatPrice(total)}</span>
+              <span className="hidden sm:inline">Carrito · {formatPrice(total)}</span>
               {count > 0 && (
                 <span className="absolute -top-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-accent text-[10px] font-bold text-accent-foreground">
                   {count}

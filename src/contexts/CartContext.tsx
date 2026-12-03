@@ -1,3 +1,4 @@
+import { trackShoppingStep } from "@/lib/metaPixel";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 
 export type CustomStickerConfigCart = {
@@ -95,13 +96,15 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem(KEY, JSON.stringify(items));
   }, [items]);
 
-  const add = (p: CartProduct, qty = 1) =>
+  const add = (p: CartProduct, qty = 1) => {
+    trackShoppingStep("AddToCart", computeLineTotal(p, qty));
     setItems((prev) => {
       const k = keyOf(p);
       const ex = prev.find((i) => i.key === k);
       if (ex) return prev.map((i) => (i.key === k ? { ...i, qty: i.qty + qty } : i));
       return [...prev, { key: k, product: p, qty }];
     });
+  };
   const remove = (key: string) => setItems((p) => p.filter((i) => i.key !== key));
   const setQty = (key: string, qty: number) =>
     setItems((p) => p.map((i) => (i.key === key ? { ...i, qty: Math.max(1, qty) } : i)));

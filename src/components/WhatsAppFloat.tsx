@@ -2,7 +2,10 @@ import { MessageCircle } from "lucide-react";
 import { useSiteSettings } from "@/hooks/useShopData";
 import { trackWhatsAppContact } from "@/lib/metaPixel";
 
+import { useLocation } from "react-router-dom";
+
 const WhatsAppFloat = () => {
+  const inCart = useLocation().pathname === "/carrito";
   const { data } = useSiteSettings();
   if (!data?.whatsapp) return null;
   const num = data.whatsapp.replace(/\D/g, "");
@@ -13,7 +16,7 @@ const WhatsAppFloat = () => {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Contactar por WhatsApp"
-      className="fixed bottom-6 right-6 z-50 grid h-14 w-14 place-items-center rounded-full bg-[hsl(142_70%_45%)] text-white shadow-lg transition-transform hover:scale-110"
+      className={`fixed right-4 z-50 grid h-12 w-12 place-items-center rounded-full bg-[hsl(142_70%_45%)] text-white shadow-lg transition-transform hover:scale-110 lg:bottom-6 ${inCart ? "bottom-[calc(6rem+env(safe-area-inset-bottom))]" : "bottom-6"}`}
     >
       <MessageCircle />
     </a>
