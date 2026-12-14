@@ -93,7 +93,7 @@ export function trackProductView(product: PixelProduct): void {
   trackEvent("ViewContent", productParams(product));
 }
 
-export function trackWhatsAppContact(source: "floating" | "footer" | "product", product?: PixelProduct): void {
+export function trackWhatsAppContact(source: "floating" | "footer" | "product" | "home", product?: PixelProduct): void {
   if (!isPixelPage(window.location.pathname)) return;
   trackEvent("Contact", {
     contact_channel: "whatsapp",
