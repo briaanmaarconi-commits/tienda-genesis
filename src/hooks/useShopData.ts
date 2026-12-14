@@ -43,3 +43,11 @@ export const useProduct = (slug?: string) =>
     enabled: !!slug,
     queryFn: () => api.get<any>(`/products/${slug}`),
   });
+
+/** Product ids ranked by recent paid orders (see backend/src/routes/best-sellers.ts). */
+export const useBestSellers = () =>
+  useQuery({
+    queryKey: ["best_sellers"],
+    queryFn: async () => (await api.get<{ product_ids: string[] }>("/best-sellers")).product_ids,
+    staleTime: 10 * 60 * 1000,
+  });
