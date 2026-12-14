@@ -24,14 +24,17 @@ const Index = () => {
     ?? available.find((product) => product.images?.length);
   const image = featured?.images?.[0];
   const matches = categories.find((item) => item.name === category)?.match;
-  const catalog = matches ? available.filter((product) => matches.test(product.slug)) : available;
-
   const onSale = useMemo(
     () => (products ?? []).filter((p: any) => p.active !== false && productOnSale(p))
       .sort((a: any, b: any) => productDiscountPercent(b) - productDiscountPercent(a))
       .slice(0, 8),
     [products]
   );
+  // Without a category filter, products already shown under "Ofertas" are not repeated below.
+  const saleIds = new Set(onSale.map((p: any) => p.id));
+  const catalog = matches
+    ? available.filter((product) => matches.test(product.slug))
+    : available.filter((product) => !saleIds.has(product.id));
 
   return (
     <>
@@ -72,7 +75,7 @@ const Index = () => {
 
       <section id="productos" className="container mt-12 scroll-mt-24">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-2xl md:text-3xl">{category ?? "Productos"}</h2>
+          <h2 className="text-2xl md:text-3xl">{category ?? (onSale.length > 0 ? "Más productos" : "Productos")}</h2>
           {category && <Button variant="outline" onClick={() => setCategory(null)}>Ver todos los productos</Button>}
         </div>
         {lp ? (

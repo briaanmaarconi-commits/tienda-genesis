@@ -173,8 +173,63 @@ const ProductPage = () => {
     : "#";
 
 
+  const isStandard = !["custom_sticker", "stickers"].includes((product as any).product_type) && variants.length > 0;
+  const canAdd = photosOk && addonsOk && totalItems > 0;
+  const addLabel = !addonsOk ? "Elegí una opción" : totalItems === 0 ? "Elegí cantidad" : "Agregar al carrito";
+  const totalSummary = singleVariant
+    ? `× ${multiplierFactor} unidad${multiplierFactor > 1 ? "es" : ""}`
+    : totalItems === 0
+      ? "Elegí al menos un pack"
+      : `${totalItems} pack${totalItems > 1 ? "s" : ""} · ${totalUnits} unidad${totalUnits > 1 ? "es" : ""}`;
+
+  const addToCart = () => {
+              if (selectedPacks.length === 0) return;
+              // Adicionales de precio: se cobran una sola vez para todo el producto,
+              // se adjuntan solo a la primera línea (los per_unit pasan a monto fijo).
+              // Multiplicadores: se adjuntan a todas las líneas, porque multiplican
+              // el precio de cada pack.
+              const priceAddons: CartAddon[] = chosenAddons
+                .filter((a) => !a.multiplier)
+                .map((a) => ({
+                  ...a,
+                  extra_price: a.per_unit ? a.extra_price * totalUnits : a.extra_price,
+                  per_unit: false,
+                }));
+              const multiplierAddons: CartAddon[] = chosenAddons.filter((a) => !!a.multiplier);
+              let photoCursor = 0;
+              selectedPacks.forEach(({ pack, qty: q }, idx) => {
+                const needed = (Number(pack.photos_required) || 0) * q;
+                const slice = needed > 0 ? photos.slice(photoCursor, photoCursor + needed) : undefined;
+                photoCursor += needed;
+                add(
+                  {
+                    slug: product.slug,
+                    name: product.name,
+                    price: Number(pack.price),
+                    units: pack.units ?? null,
+                    label: pack.label ?? null,
+                    variantId: pack.id,
+                    image_url: mainImg?.url,
+                    image_focal_x: mainImg?.focal_x,
+                    image_focal_y: mainImg?.focal_y,
+                    image_zoom: mainImg?.zoom,
+                    image_fit: mainImg?.fit,
+                    photos: slice,
+                    addons: (() => {
+                      const list = [...(idx === 0 ? priceAddons : []), ...multiplierAddons];
+                      return list.length > 0 ? list : undefined;
+                    })(),
+                  },
+                  q,
+                );
+              });
+              setCartAdded(true);
+              setQtys(singleVariant ? { [variants[0].id]: 1 } : {});
+              setPhotos([]);
+            };
+
   return (
-    <div className="container py-10">
+    <div className={`container py-10 ${isStandard ? "pb-28 md:pb-10" : ""}`}>
       <ProductPixel key={slug} product={product} />
       <nav className="mb-6 text-sm text-muted-foreground">
         <Link to="/" className="hover:text-primary">Inicio</Link> /{" "}
@@ -192,13 +247,15 @@ const ProductPage = () => {
               zoom={mainImg?.zoom}
               fit={mainImg?.fit}
               loading="eager"
+              fetchPriority="high"
+              width={640}
             />
           </div>
           {images.length > 1 && (
             <div className="mt-3 flex gap-2 overflow-x-auto">
               {images.map((im: any, i: number) => (
                 <button key={i} onClick={() => setActiveImg(i)} className={`h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border-2 ${i === activeImg ? "border-primary" : "border-transparent"}`}>
-                  <SmartImage url={im.url} focal_x={im.focal_x} focal_y={im.focal_y} zoom={im.zoom} fit={im.fit} />
+                  <SmartImage url={im.url} focal_x={im.focal_x} focal_y={im.focal_y} zoom={im.zoom} fit={im.fit} width={80} />
                 </button>
               ))}
             </div>
@@ -235,7 +292,8 @@ const ProductPage = () => {
               {!singleVariant && (
                 <div className="mt-6">
                   <label className="text-sm font-semibold">Elegí cantidad por pack</label>
-                  <div className="mt-2 grid gap-2">
+                  <p className="text-xs text-muted-foreground">Tocá un pack para sumarlo. Podés combinar varios.</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {variants.map((p: any) => {
                       const q = qtys[p.id] || 0;
                       const sale = isOnSale(p);
@@ -244,23 +302,30 @@ const ProductPage = () => {
                       return (
                         <div
                           key={p.id}
-                          className={`relative flex items-center justify-between gap-3 rounded-xl border p-3 transition ${q > 0 ? "border-primary bg-primary/5" : ""}`}
+                          className={`relative rounded-xl border transition ${q > 0 ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/50"}`}
                         >
-                          <div className="min-w-0 flex-1">
-                            {sale && <span className="absolute right-2 top-2 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-bold text-destructive-foreground">-{discountPercent(p)}%</span>}
-                            <div className="font-bold">{variantTitle(p)}</div>
+                          {sale && <span className="absolute -top-2 right-2 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-bold text-destructive-foreground">-{discountPercent(p)}%</span>}
+                          <button
+                            type="button"
+                            onClick={() => q === 0 && setQ(() => 1)}
+                            aria-pressed={q > 0}
+                            className="block w-full px-3 pb-2 pt-3 text-left"
+                          >
+                            <div className="text-sm font-bold leading-tight">{variantTitle(p)}</div>
                             {Number(p.price) > 0 && (
-                              <div className="text-sm">
-                                {sale && <span className="mr-1 text-muted-foreground line-through text-xs">{formatPrice(Number(p.compare_at_price))}</span>}
+                              <div className="mt-0.5 text-sm">
+                                {sale && <span className="mr-1 text-xs text-muted-foreground line-through">{formatPrice(Number(p.compare_at_price))}</span>}
                                 <span className="text-primary">{formatPrice(Number(p.price))}</span>
                               </div>
                             )}
-                          </div>
-                          <div className="flex items-center rounded-full border">
-                            <Button variant="ghost" size="icon" onClick={() => setQ((n) => n - 1)} disabled={q === 0}><Minus /></Button>
-                            <span className="w-8 text-center font-bold">{q}</span>
-                            <Button variant="ghost" size="icon" onClick={() => setQ((n) => n + 1)}><Plus /></Button>
-                          </div>
+                          </button>
+                          {q > 0 && (
+                            <div className="mx-2 mb-2 flex items-center justify-between rounded-full border bg-background">
+                              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Quitar ${variantTitle(p)}`} onClick={() => setQ((n) => n - 1)}><Minus /></Button>
+                              <span className="text-sm font-bold">{q}</span>
+                              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Sumar ${variantTitle(p)}`} onClick={() => setQ((n) => n + 1)}><Plus /></Button>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -310,57 +375,19 @@ const ProductPage = () => {
               {product.slug === "pulseras-holograficas" && <p className="text-sm text-muted-foreground">Con QR incluye el sistema de entradas. Sin QR, recibís las pulseras personalizadas sin validación digital.</p>}
               <ShippingEstimator product={product} totalUnits={totalUnits} cartTotal={subtotal} />
 
+              <div className="mt-6 flex items-end justify-between gap-3">
+                <div>
+                  <p className="text-3xl font-bold text-primary" aria-live="polite">{formatPrice(subtotal)}</p>
+                  <p className="text-xs text-muted-foreground">{totalSummary}</p>
+                </div>
+              </div>
               <Button
                 size="lg"
-                className="mt-4 rounded-full"
-                disabled={!photosOk || !addonsOk || totalItems === 0}
-                onClick={() => {
-                  if (selectedPacks.length === 0) return;
-                  // Adicionales de precio: se cobran una sola vez para todo el producto,
-                  // se adjuntan solo a la primera línea (los per_unit pasan a monto fijo).
-                  // Multiplicadores: se adjuntan a todas las líneas, porque multiplican
-                  // el precio de cada pack.
-                  const priceAddons: CartAddon[] = chosenAddons
-                    .filter((a) => !a.multiplier)
-                    .map((a) => ({
-                      ...a,
-                      extra_price: a.per_unit ? a.extra_price * totalUnits : a.extra_price,
-                      per_unit: false,
-                    }));
-                  const multiplierAddons: CartAddon[] = chosenAddons.filter((a) => !!a.multiplier);
-                  let photoCursor = 0;
-                  selectedPacks.forEach(({ pack, qty: q }, idx) => {
-                    const needed = (Number(pack.photos_required) || 0) * q;
-                    const slice = needed > 0 ? photos.slice(photoCursor, photoCursor + needed) : undefined;
-                    photoCursor += needed;
-                    add(
-                      {
-                        slug: product.slug,
-                        name: product.name,
-                        price: Number(pack.price),
-                        units: pack.units ?? null,
-                        label: pack.label ?? null,
-                        variantId: pack.id,
-                        image_url: mainImg?.url,
-                        image_focal_x: mainImg?.focal_x,
-                        image_focal_y: mainImg?.focal_y,
-                        image_zoom: mainImg?.zoom,
-                        image_fit: mainImg?.fit,
-                        photos: slice,
-                        addons: (() => {
-                          const list = [...(idx === 0 ? priceAddons : []), ...multiplierAddons];
-                          return list.length > 0 ? list : undefined;
-                        })(),
-                      },
-                      q,
-                    );
-                  });
-                  setCartAdded(true);
-                  setQtys(singleVariant ? { [variants[0].id]: 1 } : {});
-                  setPhotos([]);
-                }}
+                className="mt-3 w-full rounded-full"
+                disabled={!canAdd}
+                onClick={addToCart}
               >
-                <ShoppingCart /> {!addonsOk ? "Elegí una opción" : totalItems === 0 ? "Elegí cantidad" : "Agregar al carrito"}
+                <ShoppingCart /> {addLabel}
               </Button>
               {cartAdded && <CartAdded onContinue={() => setCartAdded(false)} />}
               {waNum && (
@@ -372,20 +399,38 @@ const ProductPage = () => {
             </>
           )}
 
-          <p className="mt-6 text-3xl font-bold text-primary" aria-live="polite">
-            {formatPrice(subtotal)}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {singleVariant
-              ? `× ${multiplierFactor} unidad${multiplierFactor > 1 ? "es" : ""}`
-              : totalItems === 0
-                ? "Elegí al menos un pack"
-                : `${totalItems} pack${totalItems > 1 ? "s" : ""} · ${totalUnits} unidad${totalUnits > 1 ? "es" : ""}`}
-          </p>
+          {!isStandard && (
+            <>
+              <p className="mt-6 text-3xl font-bold text-primary" aria-live="polite">
+                {formatPrice(subtotal)}
+              </p>
+              <p className="text-xs text-muted-foreground">{totalSummary}</p>
+            </>
+          )}
 
           {product.description && <p className="mt-6 whitespace-pre-line text-muted-foreground">{product.description}</p>}
         </div>
       </div>
+
+      {isStandard && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-lg font-bold leading-tight text-primary">{formatPrice(subtotal)}</p>
+              <p className="truncate text-xs text-muted-foreground">{totalSummary}</p>
+            </div>
+            {cartAdded && totalItems === 0 ? (
+              <Button size="lg" className="rounded-full" asChild>
+                <Link to="/carrito"><ShoppingCart /> Ver carrito</Link>
+              </Button>
+            ) : (
+              <Button size="lg" className="rounded-full" disabled={!canAdd} onClick={addToCart}>
+                <ShoppingCart /> {totalItems === 0 ? "Elegí un pack" : "Agregar"}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -5,7 +5,9 @@ import { trackWhatsAppContact } from "@/lib/metaPixel";
 import { useLocation } from "react-router-dom";
 
 const WhatsAppFloat = () => {
-  const inCart = useLocation().pathname === "/carrito";
+  const path = useLocation().pathname;
+  // Cart and product pages have a bottom action bar on mobile: lift the button above it.
+  const inCart = path === "/carrito" || path.startsWith("/producto/");
   const { data } = useSiteSettings();
   if (!data?.whatsapp) return null;
   const num = data.whatsapp.replace(/\D/g, "");
