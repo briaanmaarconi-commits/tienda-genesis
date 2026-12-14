@@ -1,4 +1,4 @@
-import { CSSProperties } from "react";
+import { CSSProperties, useEffect, useState } from "react";
 import { getImageUrl } from "@/lib/imageUrl";
 
 type Props = {
@@ -47,10 +47,17 @@ const SmartImage = ({
     transformOrigin: `${fx}% ${fy}%`,
   };
 
-  const src = url ? getImageUrl(url, width ? { width: Math.round(width * (window.devicePixelRatio || 1)) } : {}) : "";
+  const optimized = url ? getImageUrl(url, width ? { width: Math.round(width * (window.devicePixelRatio || 1)) } : {}) : "";
+  // If the resized copy can't be served, fall back to the original file.
+  const [src, setSrc] = useState(optimized);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    setSrc(optimized);
+    setLoaded(false);
+  }, [optimized]);
 
   return (
-    <div className={`relative h-full w-full overflow-hidden bg-muted ${containerClassName}`}>
+    <div className={`relative h-full w-full overflow-hidden bg-muted ${url && !loaded ? "animate-pulse" : ""} ${containerClassName}`}>
       {url ? (
         <img
           src={src}
@@ -59,7 +66,10 @@ const SmartImage = ({
           decoding="async"
           // @ts-expect-error fetchpriority is a valid HTML attribute, not yet in React types
           fetchpriority={fetchPriority}
-          className={`h-full w-full ${className}`}
+          ref={(el) => { if (el?.complete && el.naturalWidth > 0) setLoaded(true); }}
+          onLoad={() => setLoaded(true)}
+          onError={() => { if (url && src !== url) setSrc(url); }}
+          className={`h-full w-full transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"} ${className}`}
           style={style}
         />
       ) : (

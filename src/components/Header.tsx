@@ -1,11 +1,12 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { LayoutDashboard, LogOut, Menu, Search, ShoppingCart, User } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useCart } from "@/contexts/CartContext";
 import { formatPrice } from "@/lib/helpers";
 import { useAuth } from "@/contexts/AuthContext";
 import Logo from "./Logo";
+import ProductSearch from "./ProductSearch";
 
 const links = [
   { to: "/", label: "Productos" },
@@ -57,7 +58,8 @@ const Header = () => {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          {isAdmin ? (
+          {/* The admin login stays at /admin/login; customers don't need it in the header. */}
+          {isAdmin && (
             <>
               <Button variant="outline" size="sm" asChild>
                 <Link to="/admin"><LayoutDashboard /> <span className="hidden sm:inline">Admin</span></Link>
@@ -66,17 +68,8 @@ const Header = () => {
                 <LogOut />
               </Button>
             </>
-          ) : (
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/admin/login">
-                <User />
-                <span className="hidden sm:inline">Ingresar</span>
-              </Link>
-            </Button>
           )}
-          <Button variant="ghost" size="icon" aria-label="Buscar">
-            <Search />
-          </Button>
+          <ProductSearch />
           <Button variant="default" size="sm" asChild className="relative">
             <Link to="/carrito" aria-label={`Carrito, ${count} productos`}>
               <ShoppingCart />
