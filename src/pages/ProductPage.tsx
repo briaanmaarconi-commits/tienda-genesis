@@ -304,7 +304,7 @@ const ProductPage = () => {
                           key={p.id}
                           className={`relative rounded-xl border transition ${q > 0 ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/50"}`}
                         >
-                          {sale && <span className="absolute -top-2 right-2 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-bold text-destructive-foreground">-{discountPercent(p)}%</span>}
+                          {sale && <span className="absolute -top-2 right-2 rounded-full bg-sale px-1.5 py-0.5 text-[10px] font-bold text-white">-{discountPercent(p)}%</span>}
                           <button
                             type="button"
                             onClick={() => q === 0 && setQ(() => 1)}
@@ -372,7 +372,26 @@ const ProductPage = () => {
               )}
 
 
-              {product.slug === "pulseras-holograficas" && <p className="text-sm text-muted-foreground">Con QR incluye el sistema de entradas. Sin QR, recibís las pulseras personalizadas sin validación digital.</p>}
+              {(product.slug === "pulseras-holograficas" || product.slug === "entradas") && (
+                <div className="mt-6 flex items-center gap-4 rounded-2xl bg-secondary/60 p-3">
+                  <video
+                    className="h-40 w-[90px] shrink-0 rounded-xl object-cover"
+                    src="/media/qr-escaneo.mp4"
+                    poster="/media/qr-escaneo.jpg"
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    preload="none"
+                    aria-label="Video: escaneo del QR de una pulsera en la entrada"
+                  />
+                  <div className="text-sm">
+                    <p className="font-display font-bold">¿Cómo funciona el QR?</p>
+                    <p className="mt-1 text-muted-foreground">Cada {product.slug === "entradas" ? "entrada" : "pulsera"} lleva un QR único. En la puerta lo escaneás con el celular y el sistema avisa si ya entró: nadie se cuela.</p>
+                    {product.slug === "pulseras-holograficas" && <p className="mt-1 text-xs text-muted-foreground">Sin QR, recibís las pulseras personalizadas sin validación digital.</p>}
+                  </div>
+                </div>
+              )}
               <ShippingEstimator product={product} totalUnits={totalUnits} cartTotal={subtotal} />
 
               <div className="mt-6 flex items-end justify-between gap-3">

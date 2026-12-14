@@ -28,14 +28,14 @@ const ProductCard = ({ product }: { product: P }) => {
   return (
     <Link
       to={`/producto/${product.slug}`}
-      className="group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card transition-shadow hover:shadow-[var(--shadow-card)]"
+      className="group relative flex h-full flex-col"
     >
       {onSale && pct > 0 && (
-        <span className="absolute right-2 top-2 z-10 rounded-full bg-destructive px-2.5 py-1 text-xs font-bold text-destructive-foreground shadow">
+        <span className="absolute left-2 top-2 z-10 rounded-full bg-sale px-2.5 py-1 text-xs font-bold text-white">
           -{pct}%
         </span>
       )}
-      <div className="aspect-square">
+      <div className="aspect-square overflow-hidden rounded-2xl bg-muted transition-shadow group-hover:shadow-[var(--shadow-card)]">
         <SmartImage
           url={img?.url}
           alt={product.name}
@@ -47,16 +47,20 @@ const ProductCard = ({ product }: { product: P }) => {
           className="transition-transform duration-300 group-hover:scale-105"
         />
       </div>
-      <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
-        <h3 className="text-sm sm:text-base font-semibold text-center group-hover:text-primary line-clamp-2">{product.name}</h3>
+      <div className="flex flex-1 flex-col px-1 pt-3">
+        <h3 className="font-display text-sm font-semibold leading-snug line-clamp-2 group-hover:text-primary sm:text-base">{product.name}</h3>
         {productSale && basePrice === price && !varies ? (
-          <p className="mt-2 text-center text-sm">
-            <span className="mr-1 text-muted-foreground line-through">{formatPrice(Number(product.compare_at_price))}</span>
-            <span className="font-bold text-primary">{formatPrice(Number(product.price))}</span>
+          <p className="mt-1 text-sm">
+            <span className="font-bold text-sale">{formatPrice(Number(product.price))}</span>
+            <span className="ml-1.5 text-xs text-muted-foreground line-through">{formatPrice(Number(product.compare_at_price))}</span>
           </p>
         ) : (
-          <p className="mt-2 text-center text-sm font-semibold text-primary">
-            {price > 0 ? `${varies ? "Desde " : ""}${formatPrice(price)}` : "Consultar precio"}
+          <p className="mt-1 text-sm">
+            {price > 0 ? (
+              <>{varies && <span className="text-muted-foreground">Desde </span>}<span className="font-bold">{formatPrice(price)}</span></>
+            ) : (
+              <span className="text-muted-foreground">Consultar precio</span>
+            )}
           </p>
         )}
       </div>

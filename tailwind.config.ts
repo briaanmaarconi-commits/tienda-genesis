@@ -13,7 +13,11 @@ export default {
       },
     },
     extend: {
+      fontFamily: {
+        display: ['"Montserrat Variable"', "Montserrat", "ui-sans-serif", "system-ui", "sans-serif"],
+      },
       colors: {
+        sale: "hsl(var(--sale))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

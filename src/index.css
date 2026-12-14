@@ -28,6 +28,9 @@
     --accent: 23 86% 88%;
     --accent-foreground: 9 40% 25%;
 
+    /* Offer badges: dark terracotta, in brand instead of pure red */
+    --sale: 11 40% 42%;
+
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
@@ -72,6 +75,6 @@
     @apply bg-background text-foreground font-sans antialiased;
   }
   h1, h2, h3, h4 {
-    @apply font-bold tracking-tight;
+    @apply font-display font-bold tracking-tight;
   }
 }
