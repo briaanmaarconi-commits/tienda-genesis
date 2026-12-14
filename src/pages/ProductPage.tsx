@@ -387,7 +387,12 @@ const ProductPage = () => {
                   />
                   <div className="text-sm">
                     <p className="font-display font-bold">¿Cómo funciona el QR?</p>
-                    <p className="mt-1 text-muted-foreground">Cada {product.slug === "entradas" ? "entrada" : "pulsera"} lleva un QR único. En la puerta lo escaneás con el celular y el sistema avisa si ya entró: nadie se cuela.</p>
+                    <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
+                      <li>Cada {product.slug === "entradas" ? "entrada" : "pulsera"} lleva un QR único.</li>
+                      <li>En la puerta se escanea con nuestra app y se valida el ingreso. Una vez validada, no se puede volver a entrar con la misma {product.slug === "entradas" ? "entrada" : "pulsera"}.</li>
+                      <li>La app te muestra cuántas personas entraron y cuántas faltan.</li>
+                      <li>Si alguien la escanea con la cámara del celular, ve una breve descripción del evento.</li>
+                    </ul>
                     {product.slug === "pulseras-holograficas" && <p className="mt-1 text-xs text-muted-foreground">Sin QR, recibís las pulseras personalizadas sin validación digital.</p>}
                   </div>
                 </div>
