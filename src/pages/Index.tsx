@@ -2,7 +2,7 @@ import SmartImage from "@/components/SmartImage";
 import { Button } from "@/components/ui/button";
 import ProductCard from "@/components/ProductCard";
 import HeroVideo from "@/components/HeroVideo";
-import { useProducts, useSiteSettings } from "@/hooks/useShopData";
+import { useBestSellers, useProducts, useSiteSettings } from "@/hooks/useShopData";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Truck, ShieldCheck, CreditCard, Sparkles, MapPin, MessageCircle } from "lucide-react";
 import { productOnSale, productDiscountPercent } from "@/lib/offers";
@@ -33,6 +33,7 @@ const Index = () => {
   const [category, setCategory] = useState<string | null>(null);
   const { data: products, isLoading: lp } = useProducts({ featuredOnly: false });
   const { data: site } = useSiteSettings();
+  const { data: bestIds } = useBestSellers();
 
   const available = (products ?? []).filter((product) => product.active !== false);
   const matches = categories.find((item) => item.name === category)?.match;
@@ -42,15 +43,20 @@ const Index = () => {
       .slice(0, 8),
     [products]
   );
-  // Without a category filter, products already shown under "Ofertas" are not repeated below.
-  const saleIds = new Set(onSale.map((p: any) => p.id));
-  const catalog = matches
-    ? available.filter((product) => matches.test(product.slug))
-    : available.filter((product) => !saleIds.has(product.id));
   const gallery = gallerySlugs
     .map((slug) => available.find((p) => p.slug === slug))
     .filter((p): p is NonNullable<typeof p> => !!p && !!firstImage(p));
   const waNum = site?.whatsapp?.replace(/\D/g, "");
+  // Ranked from real orders; hidden until there are enough to fill a row.
+  const bestSellers = (bestIds ?? [])
+    .map((id) => available.find((p) => p.id === id))
+    .filter((p): p is NonNullable<typeof p> => !!p)
+    .slice(0, 4);
+  // Without a category filter, products already shown above (best sellers, offers) are not repeated below.
+  const shownAbove = new Set([...(bestSellers.length >= 3 ? bestSellers : []), ...onSale].map((p: any) => p.id));
+  const catalog = matches
+    ? available.filter((product) => matches.test(product.slug))
+    : available.filter((product) => !shownAbove.has(product.id));
 
   return (
     <>
@@ -81,6 +87,23 @@ const Index = () => {
           ))}
         </nav>
       </section>
+
+      {bestSellers.length >= 3 && (
+        <section className="container mt-14">
+          <div className="mb-6">
+            <h2 className="text-2xl md:text-3xl">Los más pedidos</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Lo que más nos encargaron en los últimos meses.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+            {bestSellers.map((p, i) => (
+              <div key={p.id} className="relative">
+                <span className="pointer-events-none absolute right-2 top-2 z-10 rounded-full bg-background/90 px-2 py-0.5 font-display text-xs font-bold text-foreground">#{i + 1}</span>
+                <ProductCard product={p as any} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {onSale.length > 0 && (
         <section className="container mt-14">
@@ -134,7 +157,7 @@ const Index = () => {
 
       <section id="productos" className="container mt-16 scroll-mt-24">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
-          <h2 className="text-2xl md:text-3xl">{category ?? (onSale.length > 0 ? "Más productos" : "Productos")}</h2>
+          <h2 className="text-2xl md:text-3xl">{category ?? (shownAbove.size > 0 ? "Más productos" : "Productos")}</h2>
           {category && <Button variant="ghost" onClick={() => setCategory(null)}>Ver todos los productos</Button>}
         </div>
         {lp ? (
