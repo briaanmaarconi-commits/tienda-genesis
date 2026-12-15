@@ -51,7 +51,7 @@ const Footer = () => {
         <div>
           <h4 className="mb-3 text-sm font-bold">Contacto</h4>
           <ul className="space-y-2 text-sm text-muted-foreground">
-            <li className="flex items-center gap-2"><Phone size={16} /> <a href={`tel:${LEGAL.phoneHref}`} className="hover:text-primary">{LEGAL.phone}</a></li>
+            <li className="flex items-center gap-2"><Phone size={16} /> <a href={`https://wa.me/${LEGAL.phoneHref.replace("+", "")}`} target="_blank" rel="noopener noreferrer" className="hover:text-primary">{LEGAL.phone}</a></li>
             <li className="flex items-center gap-2"><Mail size={16} /> <a href={`mailto:${LEGAL.email}`} className="hover:text-primary">{LEGAL.email}</a></li>
             <li className="flex items-center gap-2"><MapPin size={16} /> {LEGAL.address}</li>
           </ul>

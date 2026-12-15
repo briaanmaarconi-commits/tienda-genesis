@@ -20,7 +20,7 @@ const Titular = () => (
       <li>Razón social: {LEGAL.legalName} ({LEGAL.legalNameAfip})</li>
       <li>CUIT: {LEGAL.cuit} — {LEGAL.taxCondition}</li>
       <li>Domicilio: {LEGAL.address}</li>
-      <li>Teléfono: <a href={`tel:${LEGAL.phoneHref}`} className="underline">{LEGAL.phone}</a></li>
+      <li>Teléfono: <a href={`https://wa.me/${LEGAL.phoneHref.replace("+", "")}`} target="_blank" rel="noopener noreferrer" className="underline">{LEGAL.phone}</a></li>
       <li>Correo electrónico: <a href={`mailto:${LEGAL.email}`} className="underline">{LEGAL.email}</a></li>
     </ul>
   </section>
