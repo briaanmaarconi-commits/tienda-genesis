@@ -4,10 +4,9 @@ import ProductCard from "@/components/ProductCard";
 import HeroVideo from "@/components/HeroVideo";
 import { useBestSellers, useProducts, useSiteSettings } from "@/hooks/useShopData";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Truck, ShieldCheck, CreditCard, Sparkles, MapPin, MessageCircle } from "lucide-react";
+import { Truck, ShieldCheck, CreditCard, Sparkles, MessageCircle } from "lucide-react";
 import { productOnSale, productDiscountPercent } from "@/lib/offers";
 import { trackWhatsAppContact } from "@/lib/metaPixel";
-import { LEGAL } from "@/lib/legal";
 import { Link } from "react-router-dom";
 import { useMemo, useState } from "react";
 
@@ -193,22 +192,6 @@ const Index = () => {
           </div>
         </section>
       )}
-
-      {/* Local real */}
-      <section className="container mt-20">
-        <div className="grid items-center gap-8 overflow-hidden rounded-3xl bg-card md:grid-cols-2">
-          <div className="aspect-[4/3]">
-            <img src="/media/local-genesis.jpg" alt="Nuestro local de Génesis Impresiones" loading="lazy" decoding="async" className="h-full w-full object-cover" />
-          </div>
-          <div className="p-6 md:p-10">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Somos un local real</p>
-            <h2 className="mt-2 text-2xl md:text-3xl">Imprimimos todo en nuestro taller</h2>
-            <p className="mt-3 text-muted-foreground">Diseñamos, imprimimos y armamos cada pedido nosotros. Podés escribirnos, consultarnos o pasar a buscar tu pedido.</p>
-            <p className="mt-5 flex items-start gap-2 text-sm font-medium"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> {LEGAL.address}</p>
-            <Button asChild variant="outline" className="mt-6 rounded-full"><Link to="/nosotros">Conocenos</Link></Button>
-          </div>
-        </div>
-      </section>
 
       <section className="container mt-16 grid grid-cols-2 gap-6 lg:grid-cols-4">
         {[
