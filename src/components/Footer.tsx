@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Facebook, Instagram, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Facebook, Instagram, Mail, MessageCircle, Phone } from "lucide-react";
 import { useSiteSettings } from "@/hooks/useShopData";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trackWhatsAppContact } from "@/lib/metaPixel";
@@ -53,16 +53,12 @@ const Footer = () => {
           <ul className="space-y-2 text-sm text-muted-foreground">
             <li className="flex items-center gap-2"><Phone size={16} /> <a href={`https://wa.me/${LEGAL.phoneHref.replace("+", "")}`} target="_blank" rel="noopener noreferrer" className="hover:text-primary">{LEGAL.phone}</a></li>
             <li className="flex items-center gap-2"><Mail size={16} /> <a href={`mailto:${LEGAL.email}`} className="hover:text-primary">{LEGAL.email}</a></li>
-            <li className="flex items-center gap-2"><MapPin size={16} /> {LEGAL.address}</li>
           </ul>
         </div>
       </div>
       <div className="border-t border-foreground/10">
         <div className="container py-4 text-center text-xs text-muted-foreground">
           <p>© {new Date().getFullYear()} {siteName}. Todos los derechos reservados.</p>
-          <p className="mt-1">
-            {LEGAL.brand} · Razón social: {LEGAL.legalName} ({LEGAL.legalNameAfip}) · CUIT {LEGAL.cuit} · {LEGAL.address} · Tel. {LEGAL.phone}
-          </p>
         </div>
       </div>
     </footer>
